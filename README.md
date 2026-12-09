@@ -1,83 +1,45 @@
-# VizioControl 1.7.2-rc1 — Release Candidate
+# VizioControl
 
-VizioControl is a Windows app for working with VIZIO SmartCast TVs on your home network. It has TV controls, screen mirroring, network tools, a SmartCast request tester, and an App Maker for TV-friendly web pages.
+VizioControl is a Windows remote for compatible VIZIO SmartCast TVs. It was created by [The Decrypter (@the-decrypter)](https://github.com/the-decrypter).
 
-This is a **release candidate**, which means it is ready for people to test, but it still needs more testing on different TVs and Windows PCs. Please report bugs with the steps to reproduce them.
+## Get started
 
-> **Not made by or connected to VIZIO.** VIZIO and SmartCast are trademarks of their owners.
+1. Download **VizioControl.exe** from [GitHub Releases](https://github.com/the-decrypter/VizioControl---exe-jailbreaker-for-all-vizio-tv/releases/latest).
+2. Save it to a folder you can write to, then open it. The Windows EXE includes Python.
+3. Turn on your TV and connect the TV and PC to the same local network.
+4. Open **TVs**, use **Find TVs** or enter the TV's IPv4 address, then select **Request PIN**. Enter the code displayed on the TV.
 
-## Quick install
+Use **Remote** for navigation, power, volume, playback and channels. **Inputs and apps** lists the inputs the TV reports and can load the SmartCast app catalog for the detected hardware. **TVs** stores multiple pairings and can show model and firmware details.
 
-1. Download the project ZIP from the GitHub release or click **Code → Download ZIP**.
-2. Extract the whole ZIP to a normal folder, like `Documents\VizioControl`.
-3. Double-click `SETUP_DEPENDENCIES.bat` if you want to run the Python version.
-4. Double-click `vizio_control.pyw` to start it. If Windows blocks a feature that needs admin permission, close it and use `RUN_AS_ADMIN.bat` only when needed.
+If discovery finds nothing, enter the address from the TV's network menu. The manual field also accepts an explicit port, for example `192.168.1.50:7345`. If the TV only responds while powered on, check whether the TV offers **Quick Start** under its power settings.
 
-Most people should use the ready-made `VizioControl.exe` from the GitHub **Releases** page. It does not need Python installed. See [Build and install](BUILD_AND_INSTALL.md).
+## Changes in 2.0
 
-## What it can do
+- Rebuilt the app around a traditional Windows control panel with four views, status polling, keyboard navigation, and clearer pairing feedback.
+- Added saved TV switching, firmware details and app catalog filtering using the TV's hardware and firmware.
+- Added startup update checks and one-click installation. The EXE downloads the newer stable asset from this repository, checks its SHA-256 against GitHub's release metadata, checks that the new build can initialize the interface, and then replaces the current EXE.
+- Imports compatible 1.x TV pairings on first run. The new configuration uses Windows DPAPI to encrypt tokens for the current Windows user. New settings live in `%LOCALAPPDATA%\VizioControl`.
+- Removed the old App Maker, experimental DNS and raw HTTP tools, and screen mirroring from the Windows remote.
 
-- Find and connect to supported VIZIO TVs on the same local network.
-- Send remote-control commands and read TV information.
-- Pair with a TV using the PIN shown on the TV, then use the returned AUTH token for commands that need it.
-- Launch a hosted web page on the TV through the SmartCast Conjure path.
-- Mirror the Windows screen to the TV and show a separate mouse pointer overlay.
-- Make simple TV-friendly web apps with the App Maker, preview them, launch them, and export their web files.
-- Inspect SmartCast requests and test DNS/network behavior.
+The previous builds are available in [Releases](https://github.com/the-decrypter/VizioControl---exe-jailbreaker-for-all-vizio-tv/releases). Upgrade from 1.x by downloading 2.0 manually. In-app installation applies to subsequent releases. The downloadable EXE is unsigned.
 
-Some features depend on the TV model, firmware, Windows drivers, firewall rules, and whether the TV is paired.
+## Build from source
 
-## Important: web app is not the same as a native TV app
+Use Windows x64 with Python 3.13. From PowerShell in the repository:
 
-The App Maker creates web apps. Conjure can open a page hosted on your PC, but the TV must be able to reach that page. If the page is hosted by VizioControl on your PC, the PC has to stay on and connected while the TV uses it.
+```powershell
+py -3.13 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+.venv\Scripts\python.exe -m viziocontrol
+.venv\Scripts\python.exe build_exe.py
+```
 
-Exporting a web-app ZIP does **not** install a permanent native SmartCast app. Permanent distribution on VIZIO's platform goes through VIZIO's partner process. Do not advertise the exported ZIP as a native TV installer.
+The build places the executable in `dist\VizioControl.exe`. Use `VizioControl.exe --verify-install` to check that the executable can initialize its interface.
 
-## Pairing and HTTP 403
+## SmartCast compatibility
 
-Some SmartCast API requests work without pairing and others return `HTTP 403` or `REQUIRES_PAIRING`. Open **Advanced / Developer → SmartCast Sender → Pair TV / Fix 403**, approve the pairing prompt on the TV, and enter the PIN shown on the TV. The app saves the AUTH token in its local profile so it can reuse it.
+- The current Home Assistant integration uses local SmartCast polling and a TV-displayed PIN. Network wake depends on the TV's power mode. [Home Assistant SmartCast documentation](https://www.home-assistant.io/integrations/vizio/)
+- VizioControl uses the current vizaio library, which supersedes pyvizio and handles differences between firmware versions, input naming and app availability. Catalog availability can vary by region and firmware. [vizaio](https://github.com/raman325/vizaio) · [pyvizio](https://github.com/raman325/pyvizio)
+- The updater uses the SHA-256 digest exposed in GitHub release asset metadata. [GitHub release assets API](https://docs.github.com/en/rest/releases/assets)
 
-**Keep the profile private.** The current app stores TV profile data, including the AUTH token, in `%APPDATA%\VizioControl\profiles.json`. Do not post that file, screenshots of the token, or raw logs containing credentials.
-
-## Things we learned
-
-- Recent SmartCast TVs commonly expose the local API over HTTPS on port `7345`; older models may use `9000`.
-- The API can return an empty reply over plain HTTP while HTTPS works.
-- A TV can load a Conjure URL hosted by a PC on the same LAN. The TV needs network access to that URL.
-- DNS logs show hostnames and record types. They do not show the contents of encrypted HTTPS traffic and do not install apps.
-- Pairing is a separate step from launching a Conjure page. A page launch working does not mean every API command is authorized.
-- A closed port `9555` does not mean VizioControl can turn on developer mode. Developer access can depend on VIZIO approval/whitelisting.
-- Screen mirroring and the separate cursor overlay are different parts of the feature; report if the pointer is missing or out of sync.
-
-More notes and links are in [What we found](docs/WHAT_WE_FOUND.md).
-
-## Safety notes
-
-- Use this on your own TV and trusted home network.
-- Do not port-forward SmartCast ports to the internet.
-- Do not point your PC's DNS at VizioControl's DNS listener; that can cause a DNS loop.
-- Do not expose the DNS forwarder to the public internet.
-- Only send API writes you understand. Unknown PUT/POST requests can change TV settings.
-- The TV uses a local/self-signed TLS certificate. The app relaxes certificate checks for its TV connection; keep that connection on your trusted LAN.
-- Only install plugins you trust. Plugins are Python files and can run code on your PC.
-
-## Report a bug
-
-Open **Issues** on GitHub and use the bug report template. Include your Windows version, TV model/firmware, the exact steps, and the full error text. Hide your TV's serial number, AUTH token, Wi-Fi password, and public IP address.
-
-## Project files
-
-- `vizio_control.pyw` — main app source code.
-- `BUILD_EXE.bat` — builds a single Windows EXE and cleans up temporary build files.
-- `Release Candidate/` — the build output folder. After a successful build it contains only `VizioControl.exe`.
-- `BUILD_AND_INSTALL.md` — simple install and build steps.
-- `docs/` — findings, known limits, testing notes, and compatibility notes.
-- `tests/` — basic automated source checks.
-
-## Current test status
-
-The source compiles and the repository includes automated smoke checks. The release candidate has **not** been fully tested on every Windows version or VIZIO model. A successful build does not prove every TV feature works. Please test carefully and report what works on your model.
-
-## Thanks
-
-This project learned from public SmartCast documentation and community projects. See the links in [What we found](docs/WHAT_WE_FOUND.md). Please check each project's own license before copying code from it.
+VizioControl is an independent project. VIZIO and SmartCast are trademarks of their respective owners.
